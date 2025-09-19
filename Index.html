@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Girls Safety Dashboard</title>
+  <meta name="description" content="Interactive safety tips dashboard for girls — searchable, filterable, and responsive single-file app." />
+  <style>
+    /* ----------------- BASE ----------------- */
+    :root{
+      --bg:#f5f7fb; --card:#ffffff; --muted:#68707a; --accent:#4f46e5; --danger:#ef4444; --glass: rgba(255,255,255,0.6);
+      --shadow: 0 6px 18px rgba(16,24,40,0.08);
+      --radius:12px; --maxwidth:1100px; --gap:18px;
+      color-scheme: light;
+    }
+    [data-theme="dark"]{
+      --bg:#0b1020; --card:#0f1724; --muted:#94a3b8; --accent:#7c3aed; --danger:#fb7185; --glass: rgba(255,255,255,0.03);
+      color-scheme: dark;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;font-family:Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial; background:linear-gradient(180deg,var(--bg), #fff);}
+    .wrap{max-width:var(--maxwidth);margin:28px auto;padding:20px;}
+
+    /* ----------------- HEADER ----------------- */
+    header{display:flex;align-items:center;gap:16px;justify-content:space-between}
+    .brand{display:flex;align-items:center;gap:12px}
+    .logo{width:52px;height:52px;border-radius:12px;display:grid;place-items:center;font-weight:700;color:white;background:linear-gradient(135deg,var(--accent),#06b6d4);box-shadow:var(--shadow)}
+    h1{font-size:18px;margin:0}
+    p.lead{margin:0;color:var(--muted);font-size:13px}
+
+    /* ----------------- CONTROLS ----------------- */
+    .controls{display:flex;gap:12px;align-items:center;margin-top:18px;flex-wrap:wrap}
+    .search{flex:1;min-width:210px;display:flex;align-items:center;background:var(--card);padding:10px;border-radius:10px;box-shadow:var(--shadow)}
+    .search input{border:0;outline:none;font-size:14px;background:transparent;width:100%}
+    .btn{background:var(--accent);color:white;padding:10px 14px;border-radius:10px;border:0;cursor:pointer;font-weight:600}
+    .ghost{background:transparent;border:1px solid rgba(0,0,0,0.06);color:var(--muted)}
+    .filter{display:flex;gap:8px;align-items:center}
+    .chip{padding:8px 12px;border-radius:999px;background:var(--card);cursor:pointer;font-size:13px;box-shadow:var(--shadow)}
+
+    /* ----------------- GRID ----------------- */
+    .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--gap);margin-top:20px}
+    @media (max-width:900px){.grid{grid-template-columns:repeat(2,1fr)}}
+    @media (max-width:600px){.grid{grid-template-columns:1fr}}
+    .card{background:var(--card);padding:16px;border-radius:var(--radius);box-shadow:var(--shadow);display:flex;flex-direction:column;gap:10px}
+    .card h3{margin:0;font-size:16px}
+    .meta{font-size:13px;color:var(--muted)}
+    .actions{display:flex;gap:8px;margin-top:auto}
+    .small{padding:8px 10px;border-radius:10px;border:0;background:rgba(0,0,0,0.03);cursor:pointer}
+
+    /* ----------------- SIDEBAR / STATS ----------------- */
+    .top-row{display:flex;gap:18px;align-items:flex-start}
+    .left{flex:1}
+    .right{width:280px}
+    .summary{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+    .stat{background:var(--card);padding:12px;border-radius:12px;box-shadow:var(--shadow)}
+    .stat h4{margin:0;font-size:13px}
+    .stat p{margin:6px 0 0;font-weight:700}
+
+    /* ----------------- MODAL ----------------- */
+    .modal-backdrop{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(2,6,23,0.5);z-index:60}
+    .modal{width:min(680px,95%);background:var(--card);padding:18px;border-radius:12px;box-shadow:0 30px 60px rgba(2,6,23,0.5)}
+
+    /* ----------------- FOOTER ----------------- */
+    footer{margin-top:24px;color:var(--muted);font-size:13px}
+
+    /* ----------------- FAVORITES LIST ----------------- */
+    .fav-list{display:flex;flex-direction:column;gap:8px}
+    .fav-item{display:flex;align-items:center;gap:10px;padding:8px;border-radius:10px;background:var(--card);box-shadow:var(--shadow)}
+
+    /* small helpers */
+    .muted{color:var(--muted)}
+    .pill{display:inline-block;padding:6px 8px;border-radius:999px;background:var(--glass);font-size:12px}
+    .hidden{display:none}
+  </style>
+</head>
+<body>
+  <div class="wrap" id="app">
+    <header>
+      <div class="brand">
+        <div class="logo" aria-hidden>GS</div>
+        <div>
+          <h1>Girls Safety Dashboard</h1>
+          <p class="lead">Practical safety tips, resources, and quick actions — searchable & saveable.</p>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <button class="btn" id="emergencyBtn" title="Quick emergency actions">Emergency</button>
+        <button class="ghost" id="themeToggle" aria-pressed="false">Toggle Theme</button>
+      </div>
+    </header>
+
+    <div class="controls">
+      <div class="search" role="search">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" style="opacity:0.6;margin-right:8px"><path d="M21 21l-4.35-4.35" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="11" cy="11" r="6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></circle></svg>
+        <input id="query" placeholder="Search tips, situations, or keywords..." aria-label="Search tips" />
+      </div>
+
+      <div class="filter" role="toolbar" aria-label="Filter tips">
+        <div class="chip" data-filter="all">All</div>
+        <div class="chip" data-filter="public">In Public</div>
+        <div class="chip" data-filter="online">Online</div>
+        <div class="chip" data-filter="home">At Home</div>
+        <div class="chip" data-filter="travel">Travel</div>
+      </div>
+
+      <div style="margin-left:auto;display:flex;gap:8px;align-items:center">
+        <button class="small" id="showFavs">Saved (<span id="favCount">0</span>)</button>
+        <button class="small" id="resetBtn" title="Reset filters & search">Reset</button>
+      </div>
+    </div>
+
+    <div class="top-row">
+      <div class="left">
+        <div class="summary" style="margin-top:18px">
+          <div class="stat"><h4>Verified Tips</h4><p id="statCount">0</p></div>
+          <div class="stat"><h4>Categories</h4><p>5</p></div>
+          <div class="stat"><h4>Saved</h4><p id="statSaved">0</p></div>
+          <div class="stat"><h4>Resources</h4><p>Helplines & Links</p></div>
+        </div>
+
+        <section id="cards" class="grid" aria-live="polite" style="margin-top:20px">
+          <!-- cards injected here -->
+        </section>
+      </div>
+
+      <aside class="right">
+        <div class="card">
+          <h3>Quick Actions</h3>
+          <p class="muted">Things to do right now if you feel unsafe</p>
+          <ol style="padding-left:18px">
+            <li>Go to a well-lit public place and call a trusted contact.</li>
+            <li>Use your phone's Location Share & call emergency services.</li>
+            <li>Send a pre-written message to your emergency contacts.</li>
+          </ol>
+          <div style="margin-top:12px;display:flex;gap:8px">
+            <button id="shareLocation" class="small">Share Location</button>
+            <button id="callHelp" class="small">Call Helpline</button>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:14px">
+          <h3>Saved Tips</h3>
+          <div id="favs" class="fav-list"><p class="muted">No saved items yet.</p></div>
+        </div>
+
+        <div class="card" style="margin-top:14px">
+          <h3>Resources</h3>
+          <p class="muted">Important helplines & organizations</p>
+          <ul style="padding-left:18px;margin:8px 0 0 0">
+            <li>National helpline: 1091 / 181 (country-dependent)</li>
+            <li>Local police non-emergency number</li>
+            <li>Nearest women's shelter / NGO contact</li>
+          </ul>
+        </div>
+      </aside>
+    </div>
+
+    <footer>
+      <p>Created with care — practical, non-judgmental safety advice. This tool is informational and not a substitute for emergency services.</p>
+    </footer>
+
+    <!-- Modal -->
+    <div id="modalBackdrop" class="modal-backdrop" role="dialog" aria-hidden="true">
+      <div class="modal" role="document">
+        <button id="closeModal" class="small" style="float:right">Close</button>
+        <h2 id="modalTitle">Tip Title</h2>
+        <p id="modalCategory" class="muted"></p>
+        <div id="modalBody" style="margin-top:12px"></div>
+        <div style="margin-top:12px;display:flex;gap:8px">
+          <button id="saveTip" class="btn">Save</button>
+          <button id="copyTip" class="small">Copy</button>
+          <button id="printTip" class="small">Print</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // ---------- Sample tips database (could be replaced by an API) ----------
+    const TIPS = [
+      {id:1, title:'Trust your instincts', category:'all', tags:['awareness'], short:'If something feels off, it probably is. Remove yourself or seek help.', body:'Your instincts are often faster than your rational brain. If you feel uncomfortable, create distance, make noise, or move to a public place. Role-play scenarios with friends so you’re practiced.'},
+      {id:2, title:'Share your trip', category:'travel', tags:['location','planning'], short:'Share your live location with a trusted contact while commuting or traveling.', body:'Use built-in location sharing apps (Google Maps, WhatsApp Live, etc.) and set a check-in time. For unknown routes, share the taxi details and driver info.'},
+      {id:3, title:'Online privacy', category:'online', tags:['social','privacy'], short:'Limit personal info on social media and check privacy settings.', body:'Avoid posting real-time location, school/work details, or travel plans publicly. Use privacy settings to restrict who sees your posts and photos.'},
+      {id:4, title:'Walk confidently', category:'public', tags:['presence'], short:'Walking confidently reduces the chance of being targeted.', body:'Keep your head up, walk briskly, and be aware of your surroundings. Use well-lit routes; avoid shortcuts through isolated areas at night.'},
+      {id:5, title:'Safe rides', category:'travel', tags:['taxi','rideshare'], short:'Verify the car and driver before getting in.', body:'Check plate number, driver photo and name in the app. Share your ride with someone, sit in the back seat, and avoid sharing personal details with the driver.'},
+      {id:6, title:'Home safety checks', category:'home', tags:['locks','security'], short:'Secure doors and windows; use peepholes and chain locks.', body:'Install good locks, a peephole, and use door chains. Don\'t open the door to strangers — verify identity and use intercoms if available.'},
+      {id:7, title:'Bystander strategies', category:'public', tags:['intervene'], short:'Use distraction or enlist help instead of direct confrontation.', body:'If you see harassment, create a distraction (ask for time, drop something) or call for help. Intervening safely is about reducing harm, not being a hero.'},
+      {id:8, title:'Emergency scripts', category:'public', tags:['call','safety'], short:'Have short scripts to say when you need help (e.g., "I don\'t know this person — call 100").', body:'Prepared phrases can buy time and make others aware. Practice them so they come naturally under stress.'}
+    ];
+
+    // ---------- App state & utils ----------
+    const state = {filter:'all', query:'', favs: new Set(), shownModal:null};
+    const el = id => document.getElementById(id);
+
+    // initialize
+    function init(){
+      loadFavs();
+      renderStats();
+      renderCards();
+      attachHandlers();
+    }
+
+    function loadFavs(){
+      try{
+        const raw = localStorage.getItem('gs_favs');
+        if(raw) state.favs = new Set(JSON.parse(raw));
+      }catch(e){console.warn(e)}
+      updateFavCount();
+    }
+    function saveFavs(){ localStorage.setItem('gs_favs', JSON.stringify([...state.favs])); updateFavCount(); }
+    function updateFavCount(){ el('favCount').textContent = state.favs.size; el('statSaved').textContent = state.favs.size; }
+
+    // ---------- Rendering ----------
+    function renderStats(){ el('statCount').textContent = TIPS.length; }
+
+    function renderCards(){
+      const container = document.getElementById('cards'); container.innerHTML='';
+      const q = state.query.trim().toLowerCase();
+      const visible = TIPS.filter(t => {
+        if(state.filter !== 'all' && t.category !== state.filter) return false;
+        if(!q) return true;
+        return (t.title + ' ' + t.short + ' ' + (t.tags||[]).join(' ')).toLowerCase().includes(q);
+      });
+      if(visible.length===0){ container.innerHTML = '<div class="card"><p class="muted">No results found — try a different keyword or reset filters.</p></div>'; return }
+      visible.forEach(t=>{
+        const card = document.createElement('article'); card.className='card';
+        card.innerHTML = `<h3>${escapeHtml(t.title)}</h3>
+          <div class="meta"><span class="pill">${t.category.toUpperCase()}</span> <span style="margin-left:8px" class="muted">${escapeHtml(t.short)}</span></div>
+          <div class="actions">
+            <button class="small" data-id="${t.id}" data-action="open">Open</button>
+            <button class="small" data-id="${t.id}" data-action="save">${state.favs.has(t.id)?'Unsave':'Save'}</button>
+            <button class="small" data-id="${t.id}" data-action="share">Share</button>
+          </div>`;
+        container.appendChild(card);
+      });
+    }
+
+    // ---------- Helpers ----------
+    function escapeHtml(s){ return (s||'').replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c])); }
+
+    // ---------- Events ----------
+    function attachHandlers(){
+      document.querySelectorAll('.chip').forEach(ch => ch.addEventListener('click', e=>{
+        document.querySelectorAll('.chip').forEach(x=>x.style.boxShadow='var(--shadow)');
+        state.filter = ch.dataset.filter; renderCards();
+      }));
+
+      el('query').addEventListener('input', e=>{ state.query = e.target.value; renderCards(); });
+
+      document.getElementById('cards').addEventListener('click', e=>{
+        const btn = e.target.closest('button'); if(!btn) return;
+        const id = Number(btn.dataset.id); const action = btn.dataset.action;
+        if(action==='open') openModal(id);
+        if(action==='save'){ toggleSave(id); renderCards(); renderFavs(); }
+        if(action==='share'){ shareTip(id); }
+      });
+
+      el('resetBtn').addEventListener('click', ()=>{ state.filter='all'; state.query=''; el('query').value=''; renderCards(); });
+      el('showFavs').addEventListener('click', ()=>{ renderFavs(); });
+
+      // modal actions
+      el('closeModal').addEventListener('click', closeModal);
+      el('saveTip').addEventListener('click', ()=>{ const id=state.shownModal; toggleSave(id); renderCards(); renderFavs(); });
+      el('copyTip').addEventListener('click', ()=>{ if(!state.shownModal) return; const t = TIPS.find(x=>x.id===state.shownModal); navigator.clipboard?.writeText(t.title + '\n\n' + t.body).then(()=>alert('Copied tip to clipboard'))});
+      el('printTip').addEventListener('click', ()=>{ window.print(); });
+
+      // emergency actions
+      el('emergencyBtn').addEventListener('click', ()=>{
+        const phone = prompt('Enter your local emergency number or leave blank for quick dial:','');
+        if(phone) location.href = 'tel:'+phone; else alert('Dial your local emergency services now.');
+      });
+      el('shareLocation').addEventListener('click', async ()=>{
+        if(!navigator.geolocation) return alert('Geolocation not supported.');
+        el('shareLocation').disabled=true; el('shareLocation').textContent='Sharing...';
+        navigator.geolocation.getCurrentPosition(pos=>{
+          const url = `https://www.google.com/maps/search/?api=1&query=${pos.coords.latitude},${pos.coords.longitude}`;
+          navigator.clipboard?.writeText(url);
+          alert('Location copied to clipboard. Share with someone you trust.');
+          el('shareLocation').disabled=false; el('shareLocation').textContent='Share Location';
+        }, err=>{ alert('Could not get location: '+err.message); el('shareLocation').disabled=false; el('shareLocation').textContent='Share Location'; });
+      });
+
+      el('callHelp').addEventListener('click', ()=>{ const num = prompt('Helpline number to call (e.g. 1091, 181):','1091'); if(num) location.href='tel:'+num; });
+
+      // theme toggle
+      el('themeToggle').addEventListener('click', ()=>{
+        const root = document.documentElement; const isDark = root.getAttribute('data-theme')==='dark';
+        root.setAttribute('data-theme', isDark? '': 'dark'); el('themeToggle').setAttribute('aria-pressed', String(!isDark));
+      });
+
+      // card delegated actions: share from saved list
+      document.getElementById('favs').addEventListener('click', e=>{
+        const btn = e.target.closest('button'); if(!btn) return; const id = Number(btn.dataset.id); const action = btn.dataset.action;
+        if(action==='open') openModal(id);
+        if(action==='remove') { toggleSave(id); renderCards(); renderFavs(); }
+      });
+
+      // keyboard accessibility: close modal on Esc
+      document.addEventListener('keydown', e=>{ if(e.key==='Escape') closeModal(); });
+    }
+
+    function toggleSave(id){ if(state.favs.has(id)) state.favs.delete(id); else state.favs.add(id); saveFavs(); }
+
+    function renderFavs(){ const f = [...state.favs].map(id=>TIPS.find(t=>t.id===id)).filter(Boolean);
+      const wrap = el('favs'); wrap.innerHTML=''; if(f.length===0){ wrap.innerHTML='<p class="muted">No saved items yet.</p>'; return }
+      f.forEach(t=>{
+        const div = document.createElement('div'); div.className='fav-item';
+        div.innerHTML = `<div style="flex:1"><strong>${escapeHtml(t.title)}</strong><div class="muted">${escapeHtml(t.short)}</div></div><div style="display:flex;gap:6px"><button class="small" data-id="${t.id}" data-action="open">Open</button><button class="small" data-id="${t.id}" data-action="remove">Remove</button></div>`;
+        wrap.appendChild(div);
+      });
+    }
+
+    function openModal(id){ const tip = TIPS.find(t=>t.id===id); if(!tip) return; state.shownModal=id; el('modalTitle').textContent = tip.title; el('modalCategory').textContent = tip.category.toUpperCase(); el('modalBody').innerHTML = `<p>${escapeHtml(tip.body).replace(/\n/g,'<br>')}</p>`; document.getElementById('modalBackdrop').style.display='flex'; document.getElementById('modalBackdrop').setAttribute('aria-hidden','false'); }
+    function closeModal(){ state.shownModal=null; document.getElementById('modalBackdrop').style.display='none'; document.getElementById('modalBackdrop').setAttribute('aria-hidden','true'); }
+
+    function shareTip(id){ const tip = TIPS.find(t=>t.id===id); if(!tip) return; const text = tip.title + '\n\n' + tip.short + '\n\n' + 'More at: Girls Safety Dashboard'; if(navigator.share){ navigator.share({title:tip.title,text}).catch(()=>alert('Sharing failed')) } else { navigator.clipboard?.writeText(text).then(()=>alert('Tip copied to clipboard for sharing')) }
+    }
+
+    // init app
+    init();
+  </script>
+</body>
+</html>
+
+
+Done — I created a single-file, responsive Girls Safety Dashboard (HTML + CSS + JS) in the editor titled "Girls Safety Dashboard - Single File".
+
+Open the file in the editor on the right to view, run, or edit the code. Tell me if you want: additional tips, translations, a print-friendly version, or deployment help (GitHub Pages / Netlify).
+
